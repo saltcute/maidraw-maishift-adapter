@@ -4,7 +4,6 @@ import {
     BaseScoreAdapter,
     type DataOrError,
     FailedToFetchError,
-    UnsupportedMethodError,
 } from "maidraw";
 import {
     AchievementTypes,
@@ -160,6 +159,16 @@ const RANK_THRESHOLDS: [number, AchievementTypes][] = [
     [600000, AchievementTypes.B],
     [500000, AchievementTypes.C],
 ];
+
+/**
+ * Whether two chart constants (×10) share a display level, e.g. 13 or 13+.
+ * The "+" half of a level starts at .6.
+ */
+function isSameDisplayLevel(a: number, b: number): boolean {
+    return (
+        Math.floor(a / 10) === Math.floor(b / 10) && a % 10 >= 6 === b % 10 >= 6
+    );
+}
 
 export class MaishiftScoreAdapter
     extends BaseScoreAdapter
@@ -394,16 +403,31 @@ export class MaishiftScoreAdapter
     }
 
     async getPlayerLevel50(
-        _username: string,
-        _level: number,
-        _page: number,
-        _options?: { percise: boolean },
+        username: string,
+        level: number,
+        page: number,
+        options?: { percise: boolean },
     ): Promise<DataOrError<Score[]>> {
-        return {
-            err: new UnsupportedMethodError(
-                "maidraw.maimai.adapter.maishift",
-                "getPlayerLevel50",
-            ),
-        };
+        const res = await this.fetchRecords(username, "level scores");
+        if (res.err) return res;
+        const target = Math.round(level * 10);
+        const records = res.data.records
+            .filter(({ internalLevel }) =>
+                options?.percise
+                    ? internalLevel === target
+                    : isSameDisplayLevel(internalLevel, target),
+            )
+            .sort(
+                (a, b) =>
+                    b.achievement - a.achievement ||
+                    b.internalLevel - a.internalLevel,
+            );
+        const scores: Score[] = [];
+        for (const record of records) {
+            const chart = await this.findChart(record);
+            if (chart) scores.push(this.toMaiDrawScore(record, chart));
+        }
+        const start = (Math.max(page, 1) - 1) * 50;
+        return { data: scores.slice(start, start + 50) };
     }
 }
