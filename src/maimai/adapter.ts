@@ -331,6 +331,23 @@ export class MaishiftScoreAdapter
         return { data: result };
     }
 
+    async getPlayerScores(
+        username: string,
+        chartIdentifiers: string[],
+    ): Promise<DataOrError<Score[]>> {
+        const res = await this.fetchRecords(username, "player scores");
+        if (res.err) return res;
+        const identifiers = new Set(chartIdentifiers);
+        const scores: Score[] = [];
+        for (const record of res.data.records) {
+            const chart = await this.findChart(record);
+            if (chart && identifiers.has(chart.identifier)) {
+                scores.push(this.toMaiDrawScore(record, chart));
+            }
+        }
+        return { data: scores };
+    }
+
     /**
      * Resolves an API record against the local database by title, type,
      * difficulty and chart constant.
