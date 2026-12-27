@@ -37,7 +37,7 @@
         "typescript": "^6.0.3"
     },
     "peerDependencies": {
-        "maidraw": "^0.13.2"
+        "maidraw": "^0.13.22"
     },
     "dependencies": {
         "camelcase-keys": "^10.0.2",
